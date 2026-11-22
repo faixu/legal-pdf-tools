@@ -3,7 +3,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import http from 'http';
-import { rimraf } from 'rimraf';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -110,25 +109,31 @@ function closeServer(server) {
 async function prerender() {
   const distDir = path.join(__dirname, 'dist');
   const port = 34567;
+  let server = null;
+  let browser = null;
 
   console.log('Starting prerender server...');
-  const server = await createServer(distDir, port);
+  server = await createServer(distDir, port);
 
-  // Clear puppeteer cache to avoid corrupted Chrome installs on Vercel
-  const puppeteerCache = '/vercel/.cache/puppeteer';
+  // Try to launch browser (may fail on Vercel if Chrome not available)
   try {
-    await rimraf(puppeteerCache);
-    console.log('Cleared puppeteer cache');
-  } catch (e) {
-    console.log('Cache clear skipped:', e.message);
+    browser = await puppeteer.launch({
+      headless: 'new',
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    });
+  } catch (launchError) {
+    // On Vercel, if Chrome isn't available, skip prerendering gracefully
+    if (process.env.VERCEL === '1') {
+      console.warn('Skipping Puppeteer prerender in Vercel CI — falling back to Vite SPA build');
+      console.warn('Launch error:', launchError.message);
+      try {
+        await closeServer(server);
+      } catch {}
+      process.exit(0);
+    }
+    // Locally, re-throw so we see the actual error
+    throw launchError;
   }
-
-  // Use puppeteer's bundled Chromium (works on both Windows and Linux/Vercel)
-  // Don't specify executablePath - let puppeteer use its downloaded Chromium
-  const browser = await puppeteer.launch({
-    headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-  });
 
   try {
     const page = await browser.newPage();
@@ -159,17 +164,23 @@ async function prerender() {
     }
   } catch (error) {
     console.error('Prerendering failed:', error);
-    try {
-      await browser.close();
-    } catch {}
-    try {
-      await closeServer(server);
-    } catch {}
     process.exit(1);
   } finally {
-    // Ensure browser and server are closed even on success
-    await browser.close();
-    await closeServer(server);
+    // Ensure browser and server are always closed
+    if (browser) {
+      try {
+        await browser.close();
+      } catch (e) {
+        console.error('Error closing browser:', e.message);
+      }
+    }
+    if (server) {
+      try {
+        await closeServer(server);
+      } catch (e) {
+        console.error('Error closing server:', e.message);
+      }
+    }
   }
 
   console.log('Prerendering complete!');
