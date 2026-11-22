@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node prerender.js",
+    "build": "npm run install:chrome && vite build && node prerender.js",
     "lint": "eslint .",
     "preview": "vite preview",
-    "prerender": "node prerender.js"
+    "prerender": "node prerender.js",
+    "install:chrome": "npx puppeteer browsers install chrome"
   },
   "dependencies": {
     "jszip": "^3.10.2",
