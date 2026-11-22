@@ -794,23 +794,27 @@ export default function PDFTool({ preset }) {
                   />
                   <Upload className="mx-auto h-12 w-12 text-neutral-400 mb-4" aria-hidden="true" />
                   <p className="text-lg font-medium text-neutral-900 mb-1">
-                    {file ? `Selected: ${file.name}` : 'Drag & drop a PDF file here'}
+                    {files.length > 0
+                      ? files.length === 1
+                        ? `Selected: ${files[0].name}`
+                        : `${files.length} PDF files selected`
+                      : 'Drag & drop PDF files here'}
                   </p>
                   <p className="text-neutral-500 text-sm mb-4 min-h-[1.25rem]" aria-live="polite">
-                    {file
-                      ? `${(file.size / 1024 / 1024).toFixed(2)} MB • Ready to process`
-                      : 'Up to 50MB • No server upload • Processed locally'}
+                    {files.length > 0
+                      ? `${(files.reduce((sum, f) => sum + f.size, 0) / 1024 / 1024).toFixed(2)} MB total • Ready to process`
+                      : 'Up to 50MB per file • No server upload • Processed locally'}
                   </p>
-                  {file && (
+                  {files.length > 0 && (
                     <button
                       onClick={resetTool}
                       className="text-sm text-primary-700 hover:text-primary-800 font-medium flex items-center gap-1 mx-auto"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      Remove file
+                      Remove all files
                     </button>
                   )}
-                  {!file && !processing && (
+                  {files.length === 0 && !processing && (
                     <button
                       onClick={async () => {
                         const blob = await generateSamplePDF()
@@ -918,7 +922,7 @@ export default function PDFTool({ preset }) {
                 {/* Process Button */}
                 <button
                   onClick={processPDF}
-                  disabled={processing || !file}
+                  disabled={processing || files.length === 0}
                   className="btn-primary w-full py-4 text-lg disabled:opacity-50"
                 >
                   {processing ? (
