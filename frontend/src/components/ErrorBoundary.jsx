@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 
 export default class ErrorBoundary extends React.Component {
