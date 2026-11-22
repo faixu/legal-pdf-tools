@@ -3,7 +3,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import http from 'http';
-import { promisify } from 'util';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -97,9 +96,19 @@ function createServer(distDir, port) {
   });
 }
 
+// Promisify server.close()
+function closeServer(server) {
+  return new Promise((resolve, reject) => {
+    server.close((err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
+
 async function prerender() {
   const distDir = path.join(__dirname, 'dist');
-  const port = 34567; // Random high port
+  const port = 34567;
 
   console.log('Starting prerender server...');
   const server = await createServer(distDir, port);
@@ -116,37 +125,18 @@ async function prerender() {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 800 });
 
+    // Capture console messages from the page
+    page.on('console', msg => console.log(`  [browser] ${msg.text()}`));
+    page.on('pageerror', err => console.error(`  [browser error] ${err.message}`));
+
     for (const route of routes) {
       const url = `http://localhost:34567${route}`;
       console.log(`Prerendering: ${route}`);
 
       await page.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
 
-      // Wait for React to hydrate - try multiple strategies with longer timeout
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          await page.waitForFunction(() => {
-            const root = document.getElementById('root');
-            return root && root.innerHTML.trim().length > 100;
-          }, { timeout: 45000 });
-          break;
-        } catch (e) {
-          console.log(`  Attempt ${attempt + 1}: Root hydration check timed out, retrying...`);
-          await new Promise(r => setTimeout(r, 5000));
-        }
-      }
-
-      // Debug: log what we actually got
-      let rootHTML = await page.evaluate(() => document.getElementById('root')?.innerHTML || 'EMPTY');
-      console.log(`  Root HTML length: ${rootHTML.length} chars`);
-
-      // If still empty, wait a bit more and try again
-      if (rootHTML.length < 100) {
-        console.log('  Root still empty, waiting longer...');
-        await new Promise(r => setTimeout(r, 10000));
-        rootHTML = await page.evaluate(() => document.getElementById('root')?.innerHTML || 'EMPTY');
-        console.log(`  Root HTML length after wait: ${rootHTML.length} chars`);
-      }
+      // Wait briefly for React to render (SPA hydration)
+      await new Promise(r => setTimeout(r, 2000));
 
       const html = await page.content();
 
@@ -156,17 +146,28 @@ async function prerender() {
 
       const outputFile = path.join(outputDir, 'index.html');
       fs.writeFileSync(outputFile, html);
-      console.log(`✓ Prerendered: ${route}`);
+      console.log(`✓ Prerendered: ${route} (${html.length} chars)`);
     }
   } catch (error) {
     console.error('Prerendering failed:', error);
+    try {
+      await browser.close();
+    } catch {}
+    try {
+      await closeServer(server);
+    } catch {}
     process.exit(1);
   } finally {
+    // Ensure browser and server are closed even on success
     await browser.close();
-    server.close();
+    await closeServer(server);
   }
 
   console.log('Prerendering complete!');
+  process.exit(0);
 }
 
-prerender().catch(console.error);
+prerender().catch((err) => {
+  console.error('Unhandled error:', err);
+  process.exit(1);
+});
