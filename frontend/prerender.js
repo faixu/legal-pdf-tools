@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import http from 'http';
+import { rimraf } from 'rimraf';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -112,6 +113,15 @@ async function prerender() {
 
   console.log('Starting prerender server...');
   const server = await createServer(distDir, port);
+
+  // Clear puppeteer cache to avoid corrupted Chrome installs on Vercel
+  const puppeteerCache = '/vercel/.cache/puppeteer';
+  try {
+    await rimraf(puppeteerCache);
+    console.log('Cleared puppeteer cache');
+  } catch (e) {
+    console.log('Cache clear skipped:', e.message);
+  }
 
   // Use puppeteer's bundled Chromium (works on both Windows and Linux/Vercel)
   // Don't specify executablePath - let puppeteer use its downloaded Chromium

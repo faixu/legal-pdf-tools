@@ -5,11 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run install:chrome && vite build && node prerender.js",
+    "build": "vite build && node prerender.js",
     "lint": "eslint .",
     "preview": "vite preview",
-    "prerender": "node prerender.js",
-    "install:chrome": "npx puppeteer browsers install chrome --platform=linux --install-deps"
+    "prerender": "node prerender.js"
   },
   "dependencies": {
     "jszip": "^3.10.2",
@@ -35,6 +34,7 @@
     "globals": "^15.9.0",
     "postcss": "^8.4.47",
     "puppeteer": "^23.11.1",
+    "rimraf": "^6.1.4",
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.10",
     "vite": "^5.4.2"
