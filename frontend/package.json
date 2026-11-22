@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "prerender": "node prerender.js",
-    "install:chrome": "npx puppeteer browsers install chrome"
+    "install:chrome": "npx puppeteer browsers install chrome --platform=linux --install-deps"
   },
   "dependencies": {
     "jszip": "^3.10.2",
