@@ -83,8 +83,12 @@ export default function Contact() {
                 <p className="text-neutral-600 text-sm mb-4">
                   For technical issues, feature requests, or general inquiries.
                 </p>
-                <a href="mailto:support@legalpdftools.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1">
+                <a href="mailto:support@legalpdftools.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1 mb-2 block">
                   support@legalpdftools.com
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a href="mailto:flust786@gmail.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1">
+                  flust786@gmail.com
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </a>
               </div>
@@ -98,8 +102,12 @@ export default function Contact() {
                 <p className="text-neutral-600 text-sm mb-4">
                   For privacy concerns, data requests, or legal inquiries.
                 </p>
-                <a href="mailto:privacy@legalpdftools.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1">
+                <a href="mailto:privacy@legalpdftools.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1 mb-2 block">
                   privacy@legalpdftools.com
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a href="mailto:flust786@gmail.com" className="text-primary-700 hover:underline font-medium text-sm flex items-center gap-1">
+                  flust786@gmail.com
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </a>
               </div>
@@ -245,7 +253,7 @@ export default function Contact() {
 
           <div className="mt-8 text-center">
             <p className="text-neutral-600 text-sm">
-              Prefer email? <a href="mailto:support@legalpdftools.com" className="text-primary-700 hover:underline font-medium">support@legalpdftools.com</a>
+              Prefer email? <a href="mailto:support@legalpdftools.com" className="text-primary-700 hover:underline font-medium">support@legalpdftools.com</a> or <a href="mailto:flust786@gmail.com" className="text-primary-700 hover:underline font-medium">flust786@gmail.com</a>
             </p>
           </div>
         </div>
