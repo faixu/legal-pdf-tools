@@ -1,7 +1,8 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { Upload, FileText, CheckCircle, AlertCircle, Loader2, Download, Settings, Eye, EyeOff, Copy, Trash2, Plus, Minus, Shield, Lock, Brain, Sparkles } from 'lucide-react'
+import { Upload, FileText, CheckCircle, AlertCircle, Loader2, Download, Settings, Eye, EyeOff, Copy, Trash2, Plus, Minus, Shield, Lock, Brain, Sparkles, FilePlus, Play } from 'lucide-react'
 import AdSlot from './AdSlot'
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 
 // Use relative path for Vercel rewrite /api/* -> backend service
 // Falls back to VITE_API_URL for local development
@@ -20,6 +21,178 @@ const fontOptions = [
   { value: 'Courier', label: 'Courier' },
   { value: 'Times-Roman', label: 'Times Roman' },
 ]
+
+// Generate a realistic 3-page legal discovery PDF in-browser
+async function generateSamplePDF() {
+  const pdfDoc = await PDFDocument.create()
+  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica)
+  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+  const courier = await pdfDoc.embedFont(StandardFonts.Courier)
+  const timesRoman = await pdfDoc.embedFont(StandardFonts.TimesRoman)
+
+  const pageWidth = 612 // US Letter width in points
+  const pageHeight = 792 // US Letter height in points
+  const margin = 72
+  const lineHeight = 14
+
+  function addPage(textLines, font = helvetica, fontSize = 10, startY = pageHeight - margin) {
+    const page = pdfDoc.addPage([pageWidth, pageHeight])
+    let y = startY
+    for (const line of textLines) {
+      if (y < margin) break
+      const isBold = line.startsWith('**') && line.endsWith('**')
+      const cleanLine = isBold ? line.slice(2, -2) : line
+      page.drawText(cleanLine, {
+        x: margin,
+        y,
+        size: fontSize,
+        font: isBold ? helveticaBold : font,
+        color: rgb(0, 0, 0),
+      })
+      y -= lineHeight
+    }
+    return page
+  }
+
+  // Page 1: EXHIBIT A — CONFIDENTIAL MEMORANDUM
+  addPage([
+    '**EXHIBIT A — CONFIDENTIAL MEMORANDUM**',
+    '',
+    'TO: Board of Directors, Meridian Industries, Inc.',
+    'FROM: General Counsel, Meridian Industries, Inc.',
+    'DATE: March 15, 2024',
+    'RE: Confidential Acquisition Strategy — Project AURORA',
+    '',
+    'PRIVILEGED AND CONFIDENTIAL — ATTORNEY-CLIENT COMMUNICATION',
+    '',
+    'This memorandum outlines the proposed acquisition strategy for Project AURORA,',
+    'including valuation parameters, due diligence scope, and regulatory considerations.',
+    'The information contained herein is protected by the attorney-client privilege and',
+    'work product doctrine. Unauthorized disclosure is strictly prohibited.',
+    '',
+    'KEY PERSONNEL:',
+    '  • John A. Morrison, CEO — SSN: 123-45-6789',
+    '  • Sarah K. Chen, CFO — Aadhaar: 1234 5678 9012',
+    '  • Michael R. Torres, VP Corp Dev — Email: mtorres@meridian.com',
+    '',
+    'FINANCIAL ACCOUNTS:',
+    '  • Operating Account: 9876543210 (Chase Bank, Routing: 021000021)',
+    '  • Escrow Account: 1122334455 (Wells Fargo, Routing: 121000248)',
+    '  • Wire Transfer Reference: SWIFT: CHASUS33 / IBAN: US64CHAS0210000219876543',
+    '',
+    'CONFIDENTIALITY NOTICE: This document contains trade secrets and proprietary',
+    'business information. Distribution is limited to authorized personnel only.',
+    'Any reproduction or distribution without prior written consent is prohibited.',
+    '',
+    '— END OF EXHIBIT A —',
+  ], helvetica, 10)
+
+  // Page 2: EXHIBIT B — INVOICE & WIRE TRANSFER RECORD
+  addPage([
+    '**EXHIBIT B — INVOICE & WIRE TRANSFER RECORD**',
+    '',
+    'MERIDIAN INDUSTRIES, INC.',
+    '1000 Financial Plaza, Suite 4500',
+    'New York, NY 10004',
+    '',
+    'INVOICE #: MI-2024-004829',
+    'DATE: March 10, 2024',
+    'DUE DATE: April 9, 2024',
+    '',
+    'BILL TO: Apex Capital Partners, LLC',
+    '555 Madison Avenue, 12th Floor',
+    'New York, NY 10022',
+    '',
+    '--------------------------------------------------------------------------------',
+    'DESCRIPTION                                                    QTY   UNIT PRICE   TOTAL',
+    '--------------------------------------------------------------------------------',
+    'Legal Due Diligence — Project AURORA                            1     $125,000.00  $125,000.00',
+    '  Document Review (1,240 docs @ $45/hr)                        40    $45.00       $1,800.00',
+    '  Regulatory Filing Preparation (HSR, CFIUS)                   1     $35,000.00   $35,000.00',
+    '  Executive Session Attendance (3 sessions)                    3     $2,500.00    $7,500.00',
+    '  Travel & Expenses (NYC, DC, SF)                              1     $12,450.00   $12,450.00',
+    '--------------------------------------------------------------------------------',
+    'SUBTOTAL:                                                                 $181,750.00',
+    'DISCOUNT (5%):                                                            ($9,087.50)',
+    'TOTAL DUE:                                                               $172,662.50',
+    '--------------------------------------------------------------------------------',
+    '',
+    'WIRE TRANSFER INSTRUCTIONS:',
+    'Beneficiary Bank: Chase Bank, NA',
+    'Account Number: 9876543210',
+    'Routing Number (ABA): 021000021',
+    'SWIFT/BIC: CHASUS33',
+    'Reference: MI-2024-004829 / Project AURORA',
+    '',
+    'PAYMENT TERMS: Net 30 days. Late payments subject to 1.5% monthly interest.',
+    '',
+    '— END OF EXHIBIT B —',
+  ], courier, 9)
+
+  // Page 3: EXHIBIT C — WITNESS DEPOSITION EXCERPT
+  addPage([
+    '**EXHIBIT C — WITNESS DEPOSITION EXCERPT**',
+    '',
+    'IN THE UNITED STATES DISTRICT COURT',
+    'FOR THE SOUTHERN DISTRICT OF NEW YORK',
+    '',
+    'MERIDIAN INDUSTRIES, INC.,',
+    'Plaintiff,',
+    '',
+    'v.',
+    '',
+    'APEX CAPITAL PARTNERS, LLC,',
+    'Defendant.',
+    '',
+    'Case No. 1:24-cv-03847',
+    '',
+    'VIDEOTAPED DEPOSITION OF JOHN A. MORRISON',
+    'TAKEN: March 12, 2024',
+    'REPORTED BY: Lisa M. Patterson, RPR, CRR',
+    '',
+    'APPEARANCES:',
+    '  For Plaintiff:  David K. Schwartz, Esq., Schwartz & Associates LLP',
+    '  For Defendant:  Rebecca L. Chen, Esq., Chen & Partners LLP',
+    '',
+    'Q.  Please state your full name for the record.',
+    'A.  John Andrew Morrison.',
+    '',
+    'Q.  And your current position?',
+    'A.  Chief Executive Officer of Meridian Industries, Inc.',
+    '',
+    'Q.  How long have you held that position?',
+    'A.  Since January 2018. Approximately six years.',
+    '',
+    'Q.  Are you familiar with Project AURORA?',
+    'A.  Yes, I am. It was the internal code name for our acquisition',
+    '    of Apex Capital Partners\' technology division.',
+    '',
+    'Q.  When did discussions regarding Project AURORA begin?',
+    'A.  Preliminary discussions began in Q3 2023. Formal engagement',
+    '    letters were executed on November 15, 2023.',
+    '',
+    'Q.  Were you aware of the wire transfer of $172,662.50',
+    '    referenced in Invoice MI-2024-004829?',
+    'A.  Yes. I authorized that payment on March 11, 2024.',
+    '',
+    'Q.  What was the purpose of that payment?',
+    'A.  Legal fees and expenses related to the due diligence and',
+    '    regulatory filings for Project AURORA.',
+    '',
+    'Q.  Did you discuss the acquisition strategy with anyone',
+    '    outside the executive team prior to March 2024?',
+    'A.  No. The strategy was strictly confidential and limited to',
+    '    the Board, senior management, and outside counsel.',
+    '',
+    'Q.  Your Social Security Number ends in 6789, correct?',
+    'A.  That is correct, though I object to the relevance.',
+    '',
+    '— END OF EXHIBIT C —',
+  ], timesRoman, 10)
+
+  const pdfBytes = await pdfDoc.save()
+  return new Blob([pdfBytes], { type: 'application/pdf' })
+}
 
 export default function PDFTool({ preset }) {
   const [file, setFile] = useState(null)
@@ -313,6 +486,20 @@ export default function PDFTool({ preset }) {
                       Remove file
                     </button>
                   )}
+                  {!file && !processing && (
+                    <button
+                      onClick={async () => {
+                        const blob = await generateSamplePDF()
+                        const file = new File([blob], 'sample-discovery-exhibits.pdf', { type: 'application/pdf' })
+                        handleFileSelect(file)
+                      }}
+                      className="mt-4 text-sm text-primary-700 hover:text-primary-800 font-medium flex items-center gap-1.5 mx-auto px-3 py-2 border border-primary-200 rounded-lg bg-primary-50 hover:bg-primary-100 transition-colors"
+                      type="button"
+                    >
+                      <FilePlus className="h-4 w-4" aria-hidden="true" />
+                      Try with a sample 3-page legal exhibit
+                    </button>
+                  )}
                 </div>
 
                 {/* Live Bates Preview */}
@@ -324,16 +511,74 @@ export default function PDFTool({ preset }) {
                         Live Bates Stamp Preview
                       </h3>
                     </div>
-                    <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 font-mono text-lg text-center min-h-[80px] flex items-center justify-center">
-                      {batesPreview ? (
-                        <span className="text-primary-700 font-medium tracking-wider">{batesPreview}</span>
-                      ) : (
-                        <span className="text-neutral-400">Enable Bates stamping to see preview</span>
-                      )}
+                    <div className="relative">
+                      {/* Page Preview with Position Indicator */}
+                      <div className="bg-white border border-neutral-200 rounded-lg overflow-hidden">
+                        <div
+                          className="relative aspect-[0.77] min-h-[160px] max-h-[200px] bg-gradient-to-b from-neutral-50 to-white"
+                          style={{
+                            backgroundImage: `linear-gradient(180deg, #f9fafb 0%, #ffffff 100%)`,
+                            backgroundSize: '100% 100%'
+                          }}
+                        >
+                          {/* Page content hint lines */}
+                          <div className="absolute inset-0 p-6 pointer-events-none" style={{ opacity: 0.15 }}>
+                            {[...Array(12)].map((_, i) => (
+                              <div
+                                key={i}
+                                className="h-1 bg-neutral-400 rounded"
+                                style={{
+                                  width: i === 0 ? '60%' : i === 1 ? '80%' : '90%',
+                                  marginBottom: '12px',
+                                  marginTop: i === 0 ? '0' : '0'
+                                }}
+                              />
+                            ))}
+                          </div>
+
+                          {/* Bates Stamp Preview - Positioned based on selection */}
+                          <div
+                            className="absolute pointer-events-none transition-all duration-200"
+                            style={(() => {
+                              const positions = {
+                                'bottom-right': { bottom: '24px', right: '24px' },
+                                'bottom-left': { bottom: '24px', left: '24px' },
+                                'bottom-center': { bottom: '24px', left: '50%', transform: 'translateX(-50%)' },
+                                'top-right': { top: '24px', right: '24px' },
+                                'top-left': { top: '24px', left: '24px' },
+                              }
+                              const pos = positions[formData.position] || positions['bottom-right']
+                              return {
+                                ...pos,
+                                fontFamily: formData.fontName === 'Courier' ? '"Courier New", monospace' :
+                                           formData.fontName === 'Times-Roman' ? '"Times New Roman", serif' :
+                                           'Helvetica, Arial, sans-serif',
+                                fontSize: `${Math.max(10, formData.fontSize * 1.2)}px`,
+                                fontWeight: 500,
+                                color: '#1e40af',
+                                whiteSpace: 'nowrap',
+                                userSelect: 'none',
+                                letterSpacing: '0.05em',
+                              }
+                            })()}
+                          >
+                            {batesPreview}
+                          </div>
+
+                          {/* Position label */}
+                          <div className="absolute bottom-2 left-2 right-2 text-xs text-neutral-400 text-center pointer-events-none">
+                            Position: {positionOptions.find(o => o.value === formData.position)?.label}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Format info */}
+                      <p className="text-xs text-neutral-500 mt-3 text-center font-mono">
+                        Format: {formData.prefix}{String(formData.startNum).padStart(formData.digits, '0')}{formData.suffix}
+                        {' | Font: ' + formData.fontName}
+                        {' | Size: ' + formData.fontSize + 'pt'}
+                      </p>
                     </div>
-                    <p className="text-xs text-neutral-500 mt-3 text-center">
-                      Format: {formData.prefix}{String(formData.startNum).padStart(formData.digits, '0')}{formData.suffix}
-                    </p>
                   </div>
                 )}
 
