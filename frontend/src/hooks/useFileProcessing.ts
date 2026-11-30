@@ -1,10 +1,10 @@
 import { useState, useCallback } from 'react';
-import { api, type BatesStampParams, type RedactParams, type ProcessingResult } from '../services/api';
+import { api, type BatesStampParams, type RedactParams, type ProcessingResultClient } from '../services/api';
 
 interface UseFileProcessingState {
   isProcessing: boolean;
   progress: number;
-  result: ProcessingResult | null;
+  result: ProcessingResultClient | null;
   error: string | null;
 }
 

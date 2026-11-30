@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { ChevronLeft, ChevronRight, Download, RotateCcw, RotateCw, Minus, Plus, FileText, XCircle } from 'lucide-react';
 
@@ -26,10 +26,19 @@ export function PreviewViewer({
   const [scale, setScale] = useState(1.0);
   const [rotate, setRotate] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const workerInitialized = useRef(false);
 
-  // Configure pdfjs worker
+  // Configure pdfjs worker - use local worker to avoid CDN 404 issues
   useEffect(() => {
-    pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+    if (workerInitialized.current) return;
+
+    // Use the local worker that comes with pdfjs-dist
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      'pdfjs-dist/build/pdf.worker.min.mjs',
+      import.meta.url
+    ).toString();
+
+    workerInitialized.current = true;
   }, []);
 
   const handleDocumentLoad = ({ numPages: pages }: { numPages: number }) => {

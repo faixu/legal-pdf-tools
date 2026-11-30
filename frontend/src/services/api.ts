@@ -1,21 +1,13 @@
-const API_BASE = import.meta.env.VITE_API_BASE || '/api';
+import {
+  processBatesStamp,
+  processRedaction,
+  type BatesConfig,
+  type RedactionRect,
+} from './pdfProcessor';
 
 export interface BatesStampParams {
   file: File;
-  prefix: string;
-  startNumber: number;
-  fontSize: number;
-  position: string;
-  color: string;
-  fontName: string;
-}
-
-export interface RedactionRect {
-  page: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  config: BatesConfig;
 }
 
 export interface RedactParams {
@@ -23,10 +15,11 @@ export interface RedactParams {
   redactions: RedactionRect[];
 }
 
-export interface ProcessingResult {
+export interface ProcessingResultClient {
   blob: Blob;
   pageCount: number;
   processingTimeMs: number;
+  objectUrl: string;
   redactionCount?: number;
 }
 
@@ -47,76 +40,48 @@ class ApiError extends Error {
   }
 }
 
-async function handleResponse<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    let detail: string | undefined;
-    try {
-      const errorData = await response.json();
-      detail = errorData.detail || errorData.error;
-    } catch {
-      detail = response.statusText;
-    }
-    throw new ApiError(
-      detail || `Request failed with status ${response.status}`,
-      response.status,
-      detail
-    );
-  }
-
-  // For file downloads, return blob
-  const contentType = response.headers.get('content-type');
-  if (contentType?.includes('application/pdf')) {
-    return response.blob() as Promise<T>;
-  }
-
-  return response.json();
-}
-
 export const api = {
   async healthCheck(): Promise<HealthResponse> {
-    const response = await fetch(`${API_BASE}/health`);
-    return handleResponse<HealthResponse>(response);
+    // Client-side health check - always returns healthy since no backend needed
+    return {
+      status: 'healthy',
+      version: '1.0.0',
+      service: 'LegalPDFTools (Client-side)',
+    };
   },
 
-  async batesStamp(params: BatesStampParams): Promise<ProcessingResult> {
-    const formData = new FormData();
-    formData.append('file', params.file);
-    formData.append('prefix', params.prefix);
-    formData.append('start_number', params.startNumber.toString());
-    formData.append('font_size', params.fontSize.toString());
-    formData.append('position', params.position);
-    formData.append('color', params.color);
-    formData.append('font_name', params.fontName);
+  async batesStamp(params: BatesStampParams): Promise<ProcessingResultClient> {
+    try {
+      const result = await processBatesStamp(params.file, params.config);
+      const objectUrl = URL.createObjectURL(result.blob);
 
-    const response = await fetch(`${API_BASE}/bates-stamp`, {
-      method: 'POST',
-      body: formData,
-    });
-
-    const blob = await handleResponse<Blob>(response);
-    const pageCount = parseInt(response.headers.get('X-Page-Count') || '0', 10);
-    const processingTimeMs = parseFloat(response.headers.get('X-Processing-Time-Ms') || '0');
-
-    return { blob, pageCount, processingTimeMs };
+      return {
+        ...result,
+        objectUrl,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Bates stamping failed';
+      throw new ApiError(message, 500, message);
+    }
   },
 
-  async redactPdf(params: RedactParams): Promise<ProcessingResult> {
-    const formData = new FormData();
-    formData.append('file', params.file);
-    formData.append('redactions', JSON.stringify(params.redactions));
+  async redactPdf(params: RedactParams): Promise<ProcessingResultClient> {
+    try {
+      const result = await processRedaction(params.file, params.redactions);
+      const objectUrl = URL.createObjectURL(result.blob);
 
-    const response = await fetch(`${API_BASE}/redact`, {
-      method: 'POST',
-      body: formData,
-    });
-
-    const blob = await handleResponse<Blob>(response);
-    const pageCount = parseInt(response.headers.get('X-Page-Count') || '0', 10);
-    const processingTimeMs = parseFloat(response.headers.get('X-Processing-Time-Ms') || '0');
-    const redactionCount = parseInt(response.headers.get('X-Redaction-Count') || '0', 10);
-
-    return { blob, pageCount, processingTimeMs, redactionCount };
+      return {
+        ...result,
+        objectUrl,
+        redactionCount: params.redactions.length,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Redaction failed';
+      throw new ApiError(message, 500, message);
+    }
   },
+
+  revokeObjectUrl: (url: string) => URL.revokeObjectURL(url),
 };
 
 export { ApiError };

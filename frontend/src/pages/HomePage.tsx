@@ -23,6 +23,7 @@ import { FileDropzone } from '../components/FileDropzone';
 import { PreviewViewer } from '../components/PreviewViewer';
 import { ProgressIndicator } from '../components/ProgressIndicator';
 import { useBatesStamp } from '../hooks/useFileProcessing';
+import type { BatesConfig } from '../components/BatesConfigPanel';
 
 const workflows = [
   {
@@ -75,13 +76,12 @@ const dropdownTools = [
 export function HomePage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [resultBlob, setResultBlob] = useState<Blob | null>(null);
-  const [config, setConfig] = useState({
+  const [config, setConfig] = useState<BatesConfig>({
     prefix: 'CASE-',
     suffix: '',
     startNumber: 1,
     zeroPadding: 4,
-    font: 'tiro',
+    fontName: 'tiro',
     fontSize: 11,
     color: '#000000',
     position: 'bottom_right',
@@ -166,7 +166,6 @@ startxref
   const handleFileSelect = (newFile: File) => {
     setFile(newFile);
     setPreviewUrl(URL.createObjectURL(newFile));
-    setResultBlob(null);
     setUseSample(false);
     reset();
   };
@@ -175,7 +174,6 @@ startxref
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setPreviewUrl(null);
-    setResultBlob(null);
     setUseSample(false);
     reset();
   };
@@ -186,46 +184,50 @@ startxref
     try {
       const processingResult = await process({
         file,
-        prefix: config.enableBates ? config.prefix : '',
-        startNumber: config.startNumber,
-        fontSize: config.fontSize,
-        position: config.position,
-        color: config.color,
-        fontName: config.font,
+        config: {
+          prefix: config.enableBates ? config.prefix : '',
+          suffix: config.suffix,
+          startNumber: config.startNumber,
+          zeroPadding: config.zeroPadding,
+          fontName: config.fontName as 'helv' | 'tiro' | 'cou',
+          fontSize: config.fontSize,
+          position: config.position,
+          color: config.color,
+          enableBates: config.enableBates,
+          scrubMetadata: config.scrubMetadata,
+        },
       });
 
-      setResultBlob(processingResult.blob);
-      const resultUrl = URL.createObjectURL(processingResult.blob);
-      setPreviewUrl(resultUrl);
+      setPreviewUrl(processingResult.objectUrl);
     } catch (err) {
       console.error('Processing failed:', err);
     }
   };
 
   const handleDownload = () => {
-    if (!resultBlob) return;
-    const url = URL.createObjectURL(resultBlob);
+    if (!result?.objectUrl) return;
     const a = document.createElement('a');
-    a.href = url;
+    a.href = result.objectUrl;
     a.download = `processed_${file?.name || 'document'}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   };
 
   const handleReset = () => {
-    if (previewUrl && file) {
+    if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
+    }
+    if (result?.objectUrl) {
+      URL.revokeObjectURL(result.objectUrl);
     }
     setFile(null);
     setPreviewUrl(null);
-    setResultBlob(null);
     setUseSample(false);
     reset();
   };
 
-  const canProcess = file && !isProcessing && !resultBlob;
+  const canProcess = file && !isProcessing && !previewUrl;
 
   // Determine which column is "left" (config) and which is "right" (preview)
   // On desktop: config left (sticky), preview right
@@ -353,13 +355,13 @@ startxref
                     onFileSelect={handleFileSelect}
                     onClear={handleFileClear}
                     currentFile={file}
-                    disabled={isProcessing || !!resultBlob}
+                    disabled={isProcessing || !!result?.objectUrl}
                     compact={!!file}
                   />
                 </div>
 
                 {/* Sample file link - only show when no file loaded */}
-                {!file && !resultBlob && (
+                {!file && !result?.objectUrl && (
                   <div className="text-center">
                     <button
                       type="button"
@@ -377,7 +379,7 @@ startxref
                 {/* Progress Indicator (compact when file loaded) */}
                 <ProgressIndicator
                   progress={progress}
-                  status={isProcessing ? 'processing' : resultBlob ? 'complete' : error ? 'error' : 'idle'}
+                  status={isProcessing ? 'processing' : result?.objectUrl ? 'complete' : error ? 'error' : 'idle'}
                   message={isProcessing ? 'Applying Bates numbers...' : error || undefined}
                   details={result ? { pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size } : undefined}
                   onReset={handleReset}
@@ -471,13 +473,13 @@ startxref
                             <label className="form-label">Font</label>
                             <select
                               className="form-select"
-                              value={config.font}
-                              onChange={(e) => setConfig({ ...config, font: e.target.value })}
+                              value={config.fontName}
+                              onChange={(e) => setConfig({ ...config, fontName: e.target.value as 'helv' | 'tiro' | 'cou' })}
                               disabled={!config.enableBates}
                             >
-                              <option value="tiro">Times Roman</option>
                               <option value="helv">Helvetica</option>
-                              <option value="cour">Courier</option>
+                              <option value="tiro">Times Roman</option>
+                              <option value="cou">Courier</option>
                             </select>
                           </div>
                           <div>
@@ -529,7 +531,7 @@ startxref
                             <select
                               className="form-select"
                               value={config.position}
-                              onChange={(e) => setConfig({ ...config, position: e.target.value })}
+                              onChange={(e) => setConfig({ ...config, position: e.target.value as 'top_left' | 'top_center' | 'top_right' | 'bottom_left' | 'bottom_center' | 'bottom_right' })}
                               disabled={!config.enableBates}
                             >
                               <option value="bottom_right">Bottom-Right</option>
@@ -583,7 +585,7 @@ startxref
                           </svg>
                           Processing...
                         </>
-                      ) : resultBlob ? (
+                      ) : previewUrl ? (
                         <>
                           <Check className="w-5 h-5" />
                           Done — Download Below
@@ -603,8 +605,8 @@ startxref
               <div className="card">
                 <PreviewViewer
                   fileUrl={previewUrl || undefined}
-                  fileName={resultBlob ? `processed_${file?.name}` : useSample ? 'Sample Legal Exhibit (3 pages)' : file?.name}
-                  title={resultBlob ? 'Processed Document' : useSample ? 'Sample Legal Exhibit (3 pages)' : 'Original Document'}
+                  fileName={result?.objectUrl ? `processed_${file?.name}` : useSample ? 'Sample Legal Exhibit (3 pages)' : file?.name}
+                  title={result?.objectUrl ? 'Processed Document' : useSample ? 'Sample Legal Exhibit (3 pages)' : 'Original Document'}
                   onDownload={handleDownload}
                   onRemove={handleFileClear}
                   processing={isProcessing}
@@ -613,10 +615,10 @@ startxref
               </div>
 
               {/* Progress Indicator (non-compact for main area) - only show when processing or error without file */}
-              {!file && (
+              {!file && !result?.objectUrl && (
                 <ProgressIndicator
                   progress={progress}
-                  status={isProcessing ? 'processing' : resultBlob ? 'complete' : error ? 'error' : 'idle'}
+                  status={isProcessing ? 'processing' : result?.objectUrl ? 'complete' : error ? 'error' : 'idle'}
                   message={isProcessing ? 'Applying Bates numbers...' : error || undefined}
                   details={result ? { pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size } : undefined}
                   onReset={handleReset}
@@ -625,7 +627,7 @@ startxref
               )}
 
               {/* Status bar for completed processing (compact at bottom of preview) */}
-              {resultBlob && result && (
+              {result?.objectUrl && result && (
                 <ProgressIndicator
                   progress={100}
                   status="complete"
@@ -636,7 +638,7 @@ startxref
               )}
 
               {/* Actions row for processed document */}
-              {resultBlob && (
+              {result?.objectUrl && (
                 <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-200">
                   <button
                     type="button"

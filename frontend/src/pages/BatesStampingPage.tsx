@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Download, RotateCcw, AlertCircle, CheckCircle, Info } from 'lucide-react';
+import { FileText, AlertCircle, Info } from 'lucide-react';
 import { FileDropzone } from '../components/FileDropzone';
 import { BatesConfigPanel, type BatesConfig } from '../components/BatesConfigPanel';
 import { PreviewViewer } from '../components/PreviewViewer';
@@ -10,7 +10,6 @@ import { useBatesStamp } from '../hooks/useFileProcessing';
 export function BatesStampingPage() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [config, setConfig] = useState<BatesConfig>({
     prefix: '',
     startNumber: 1,
@@ -18,6 +17,10 @@ export function BatesStampingPage() {
     position: 'bottom_center',
     color: '#000000',
     fontName: 'helv',
+    suffix: '',
+    zeroPadding: 4,
+    enableBates: true,
+    scrubMetadata: true,
   });
 
   const { isProcessing, progress, result, error, process, reset } = useBatesStamp();
@@ -25,7 +28,6 @@ export function BatesStampingPage() {
   const handleFileSelect = useCallback((newFile: File) => {
     setFile(newFile);
     setPreviewUrl(URL.createObjectURL(newFile));
-    setResultBlob(null);
     reset();
   }, [reset]);
 
@@ -33,7 +35,6 @@ export function BatesStampingPage() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setPreviewUrl(null);
-    setResultBlob(null);
     reset();
   }, [previewUrl, reset]);
 
@@ -43,54 +44,35 @@ export function BatesStampingPage() {
     try {
       const processingResult = await process({
         file,
-        prefix: config.prefix,
-        startNumber: config.startNumber,
-        fontSize: config.fontSize,
-        position: config.position,
-        color: config.color,
-        fontName: config.fontName,
+        config: {
+          prefix: config.prefix,
+          suffix: config.suffix,
+          startNumber: config.startNumber,
+          zeroPadding: config.zeroPadding,
+          fontName: config.fontName as 'helv' | 'tiro' | 'cou',
+          fontSize: config.fontSize,
+          position: config.position,
+          color: config.color,
+          enableBates: true,
+          scrubMetadata: true,
+        },
       });
 
-      setResultBlob(processingResult.blob);
-      const resultUrl = URL.createObjectURL(processingResult.blob);
-      setPreviewUrl(resultUrl);
+      setPreviewUrl(processingResult.objectUrl);
     } catch (err) {
       // Error handled by hook
       console.error('Bates stamping failed:', err);
     }
   };
 
-  const handleDownload = () => {
-    if (!resultBlob) return;
-    const url = URL.createObjectURL(resultBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bates_stamped_${file?.name || 'document'}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   const handleReset = () => {
-    if (previewUrl && file) {
-      URL.revokeObjectURL(previewUrl);
-    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setPreviewUrl(null);
-    setResultBlob(null);
-    setConfig({
-      prefix: '',
-      startNumber: 1,
-      fontSize: 12,
-      position: 'bottom_center',
-      color: '#000000',
-      fontName: 'helv',
-    });
     reset();
   };
 
-  const canProcess = file && !isProcessing && !resultBlob;
+  const canProcess = file && !isProcessing && !previewUrl;
 
   return (
     <div className="min-h-screen">
@@ -132,7 +114,7 @@ export function BatesStampingPage() {
           {/* Progress Indicator */}
           <ProgressIndicator
             progress={progress}
-            status={isProcessing ? 'processing' : resultBlob ? 'complete' : error ? 'error' : 'idle'}
+            status={isProcessing ? 'processing' : previewUrl ? 'complete' : error ? 'error' : 'idle'}
             message={isProcessing ? 'Applying Bates numbers to all pages...' : error || undefined}
             details={result ? { pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size } : undefined}
             onReset={handleReset}
@@ -165,7 +147,7 @@ export function BatesStampingPage() {
                     onFileSelect={handleFileSelect}
                     onClear={handleFileClear}
                     currentFile={file}
-                    disabled={isProcessing || !!resultBlob}
+                    disabled={isProcessing || !!previewUrl}
                   />
                 </div>
               </div>
@@ -174,7 +156,7 @@ export function BatesStampingPage() {
               <BatesConfigPanel
                 initialConfig={config}
                 onChange={setConfig}
-                disabled={isProcessing || !!resultBlob || !file}
+                disabled={isProcessing || !!previewUrl || !file}
               />
 
               {/* Action Buttons */}
@@ -189,13 +171,16 @@ export function BatesStampingPage() {
                     >
                       {isProcessing ? (
                         <>
-                          <span className="spinner" />
+                          <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
                           Processing...
                         </>
-                      ) : resultBlob ? (
+                      ) : previewUrl ? (
                         <>
-                          <CheckCircle className="w-5 h-5" />
-                          Done - Download Below
+                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 12.586 7.707 11.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"></path></svg>
+                          Done - Preview Below
                         </>
                       ) : (
                         <>
@@ -205,25 +190,24 @@ export function BatesStampingPage() {
                       )}
                     </button>
 
-                    {resultBlob && (
+                    {previewUrl && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-lg flex-1 min-w-[200px]"
-                        onClick={handleDownload}
+                        onClick={() => {}}
                       >
-                        <Download className="w-5 h-5" />
-                        Download PDF
+                        Preview Ready
                       </button>
                     )}
 
-                    {(resultBlob || file) && (
+                    {(previewUrl || file) && (
                       <button
                         type="button"
                         className="btn btn-outline btn-lg"
                         onClick={handleReset}
                         disabled={isProcessing}
                       >
-                        <RotateCcw className="w-5 h-5" />
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                         Start Over
                       </button>
                     )}
@@ -242,11 +226,9 @@ export function BatesStampingPage() {
             <div className="tool-panel">
               <PreviewViewer
                 fileUrl={previewUrl || undefined}
-                fileName={resultBlob ? `bates_stamped_${file?.name}` : file?.name}
-                title={resultBlob ? 'Processed Document' : 'Original Document'}
-                onDownload={handleDownload}
-                onRemove={handleFileClear}
-                processing={isProcessing}
+                fileName={file?.name}
+                title="Processed Document"
+                processing={false}
                 error={error}
               />
 
@@ -258,15 +240,15 @@ export function BatesStampingPage() {
                     <div className="text-sm text-gray-600 space-y-2">
                       <p>
                         <strong>Bates Stamping</strong> adds sequential page numbers to each page of your PDF.
-                        The format is: <code className="bg-gray-100 px-1 rounded font-mono text-xs">{config.prefix}{String(config.startNumber).padStart(6, '0')}</code>,
-                        <code className="bg-gray-100 px-1 rounded font-mono text-xs">{config.prefix}{String(config.startNumber + 1).padStart(6, '0')}</code>, etc.
+                        The format is: <code className="bg-gray-100 px-1 rounded font-mono text-xs">{config.prefix}{String(config.startNumber).padStart(4, '0')}</code>,
+                        <code className="bg-gray-100 px-1 rounded font-mono text-xs">{config.prefix}{String(config.startNumber + 1).padStart(4, '0')}</code>, etc.
                       </p>
                       <p>
-                        <strong>Position:</strong> Numbers are placed 1 inch from the selected edge.
+                        <strong>Position:</strong> Numbers are placed 0.5 inch from the selected edge.
                         <strong>Font:</strong> Standard PDF fonts (Helvetica, Times, Courier) are embedded automatically.
                       </p>
                       <p>
-                        <strong>Security:</strong> Files are processed in RAM only—never written to disk.
+                        <strong>Security:</strong> Files are processed in browser memory only—never sent to a server.
                         Maximum file size: 50MB.
                       </p>
                     </div>
