@@ -240,11 +240,11 @@ startxref
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             {/* Left: Logo */}
-            <Link to="/" className="flex items-center gap-3 no-underline" aria-label="LegalPDFTools Home">
-              <div className="bg-blue-700 text-white p-2 rounded-lg">
+            <Link to="/" className="flex items-center gap-3 no-underline whitespace-nowrap" aria-label="LegalPDFTools Home">
+              <div className="bg-blue-700 text-white p-2 rounded-lg flex-shrink-0">
                 <Scale className="w-5 h-5" />
               </div>
-              <div>
+              <div className="flex flex-col">
                 <div className="text-slate-900 font-bold text-lg">LegalPDF</div>
                 <div className="text-blue-700 font-bold text-lg">Tools</div>
               </div>
@@ -332,9 +332,9 @@ startxref
         </div>
       </div>
 
-      <main className="flex-1">
+      <main className="flex-1 pt-24">
         {/* Editorial Hero */}
-        <section className="pt-10 pb-8 text-center max-w-3xl mx-auto px-4">
+        <section className="pt-4 pb-8 text-center max-w-3xl mx-auto px-4">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             Bates Stamp & Permanently Redact PDFs
           </h1>
@@ -346,9 +346,9 @@ startxref
         {/* Two-Column Workspace */}
         <section className="max-w-7xl mx-auto px-4 pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* LEFT COLUMN: Config Panel (sticky) - ~35% width */}
-            <aside className="lg:col-span-4 order-2 lg:order-1">
-              <div className="sticky top-24 space-y-6">
+            {/* LEFT COLUMN: Controls & Inputs (~35%) */}
+            <aside className="lg:col-span-4 order-1 lg:order-1">
+              <div className="space-y-6 pr-4 lg:pr-8">
                 {/* File Upload Card */}
                 <div className="card">
                   <FileDropzone
@@ -386,8 +386,8 @@ startxref
                   compact={!!file}
                 />
 
-                {/* Config Card - Sticky */}
-                <div className="card sticky top-24">
+                {/* Config Card */}
+                <div className="card">
                   <div className="flex items-center gap-2 mb-6">
                     <div className="icon-badge icon-badge-blue p-2">
                       <Settings className="w-5 h-5" />
@@ -599,65 +599,56 @@ startxref
               </div>
             </aside>
 
-            {/* RIGHT COLUMN: PDF Preview - ~65% width */}
-            <main className="lg:col-span-8 order-1 lg:order-2">
-              {/* File header / compact dropzone handled by FileDropzone in compact mode */}
-              <div className="card">
-                <PreviewViewer
-                  fileUrl={previewUrl || undefined}
-                  fileName={result?.objectUrl ? `processed_${file?.name}` : useSample ? 'Sample Legal Exhibit (3 pages)' : file?.name}
-                  title={result?.objectUrl ? 'Processed Document' : useSample ? 'Sample Legal Exhibit (3 pages)' : 'Original Document'}
-                  onDownload={handleDownload}
-                  onRemove={handleFileClear}
-                  processing={isProcessing}
-                  error={error}
-                />
-              </div>
-
-              {/* Progress Indicator (non-compact for main area) - only show when processing or error without file */}
-              {!file && !result?.objectUrl && (
-                <ProgressIndicator
-                  progress={progress}
-                  status={isProcessing ? 'processing' : result?.objectUrl ? 'complete' : error ? 'error' : 'idle'}
-                  message={isProcessing ? 'Applying Bates numbers...' : error || undefined}
-                  details={result ? { pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size } : undefined}
-                  onReset={handleReset}
-                  compact={false}
-                />
-              )}
-
-              {/* Status bar for completed processing (compact at bottom of preview) */}
-              {result?.objectUrl && result && (
-                <ProgressIndicator
-                  progress={100}
-                  status="complete"
-                  details={{ pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size }}
-                  onReset={handleReset}
-                  compact={true}
-                />
-              )}
-
-              {/* Actions row for processed document */}
-              {result?.objectUrl && (
-                <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-200">
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={handleDownload}
-                  >
-                    <Download className="w-4 h-4" />
-                    Download PDF
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={handleReset}
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    Process Another
-                  </button>
+            {/* RIGHT COLUMN: Live Visual Preview / Document Inspector (~65%) */}
+            <main className="lg:col-span-8 order-2 lg:order-2">
+              <div className="sticky top-24">
+                {/* Live PDF Preview Card */}
+                <div className="card h-full min-h-[500px] lg:min-h-[600px]">
+                  <PreviewViewer
+                    fileUrl={previewUrl || undefined}
+                    fileName={result?.objectUrl ? `processed_${file?.name}` : useSample ? 'Sample Legal Exhibit (3 pages)' : file?.name}
+                    title={result?.objectUrl ? 'Processed Document' : useSample ? 'Sample Legal Exhibit (3 pages)' : 'Original Document'}
+                    onDownload={handleDownload}
+                    onRemove={handleFileClear}
+                    processing={isProcessing}
+                    error={error}
+                  />
                 </div>
-              )}
+
+                {/* Status bar for completed processing (compact at bottom of preview) */}
+                {result?.objectUrl && result && (
+                  <ProgressIndicator
+                    progress={100}
+                    status="complete"
+                    details={{ pageCount: result.pageCount, processingTimeMs: result.processingTimeMs, fileSize: result.blob.size }}
+                    onReset={handleReset}
+                    compact={true}
+                    className="mt-4"
+                  />
+                )}
+
+                {/* Actions row for processed document */}
+                {result?.objectUrl && (
+                  <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-200">
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={handleDownload}
+                    >
+                      <Download className="w-4 h-4" />
+                      Download PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={handleReset}
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Process Another
+                    </button>
+                  </div>
+                )}
+              </div>
             </main>
           </div>
         </section>

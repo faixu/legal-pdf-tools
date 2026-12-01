@@ -12,9 +12,10 @@ interface ProgressIndicatorProps {
   };
   onReset?: () => void;
   compact?: boolean;
+  className?: string;
 }
 
-export function ProgressIndicator({ progress, status, message, details, onReset, compact = false }: ProgressIndicatorProps) {
+export function ProgressIndicator({ progress, status, message, details, onReset, compact = false, className = '' }: ProgressIndicatorProps) {
   const formatTime = (ms: number) => {
     if (ms < 1000) return `${ms.toFixed(0)}ms`;
     return `${(ms / 1000).toFixed(2)}s`;
@@ -54,7 +55,7 @@ export function ProgressIndicator({ progress, status, message, details, onReset,
     : `card ${config.bg} border-${config.border.replace('border-', '')}`;
 
   return (
-    <div className={cardClass}>
+    <div className={`${cardClass} ${className}`}>
       <div className={`card-body ${compact ? 'py-3' : ''}`}>
         <div className="flex items-start gap-3">
           {!compact && (
