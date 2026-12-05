@@ -370,6 +370,7 @@ export default function PDFTool({ preset }) {
   const [filePageCounts, setFilePageCounts] = useState({})
   const [processing, setProcessing] = useState(false)
   const [results, setResults] = useState([])
+  const [result, setResult] = useState(null)
   const [mergedResult, setMergedResult] = useState(null)
   const [zipResult, setZipResult] = useState(null)
   const [error, setError] = useState(null)
@@ -549,44 +550,101 @@ export default function PDFTool({ preset }) {
       const processedFiles = []
       let allRedactionLog = []
 
+      // Use backend API for true redaction (PyMuPDF), client-side for Bates only
+      const needsBackendRedaction = formData.redactKeywords || formData.redactPiiRegex
+
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
         const pageCount = filePageCounts[file.name] || 0
 
         setProgress(Math.round((i / files.length) * 80))
 
-        // Read file as array buffer
-        const arrayBuffer = await file.arrayBuffer()
+        let pdfBytes, redactionsApplied = 0
 
-        // Apply Bates numbering
-        let pdfBytes = arrayBuffer
-        if (formData.enableBates) {
-          const result = await applyBatesToPDF(pdfBytes, formData, currentNum, formData.digits)
-          pdfBytes = result.pdfBytes
-          currentNum = result.nextStartNum
+        if (needsBackendRedaction) {
+          // Use backend API for true redaction
+          const formDataApi = new FormData()
+          formDataApi.append('file', file)
+          formDataApi.append('enable_bates', formData.enableBates)
+          formDataApi.append('prefix', formData.prefix)
+          formDataApi.append('start_num', currentNum)
+          formDataApi.append('digits', formData.digits)
+          formDataApi.append('suffix', formData.suffix)
+          formDataApi.append('position', formData.position)
+          formDataApi.append('font_name', formData.fontName)
+          formDataApi.append('font_size', formData.fontSize)
+          formDataApi.append('margin', formData.margin)
+          formDataApi.append('redact_keywords', formData.redactKeywords)
+          formDataApi.append('redact_fill_label', formData.redactFillLabel)
+          formDataApi.append('redact_pii_regex', formData.redactPiiRegex)
+          formDataApi.append('redaction_boxes', '[]')
 
-          // Add to redaction log (for bates tracking)
-          for (const pr of result.pageResults) {
+          const response = await fetch(`${API_URL}/api/process-pdf`, {
+            method: 'POST',
+            body: formDataApi,
+          })
+
+          if (!response.ok) {
+            const err = await response.json()
+            throw new Error(err.detail || 'Processing failed')
+          }
+
+          // Get redaction count from headers
+          redactionsApplied = parseInt(response.headers.get('X-Redactions-Applied') || '0')
+          const pageCountFromApi = parseInt(response.headers.get('X-Pages-Processed') || String(pageCount))
+
+          const blob = await response.blob()
+          pdfBytes = await blob.arrayBuffer()
+
+          // Add bates tracking to log
+          if (formData.enableBates) {
+            for (let p = 0; p < pageCountFromApi; p++) {
+              const batesNum = formatBates(formData.prefix, currentNum + p, formData.digits, formData.suffix)
+              allRedactionLog.push({
+                batesNumber: batesNum,
+                documentName: file.name,
+                pageNumber: p + 1,
+                reason: 'Bates Stamp',
+                count: 1
+              })
+            }
+          }
+          // Note: backend doesn't return detailed redaction log, so we track count only
+          for (let r = 0; r < redactionsApplied; r++) {
             allRedactionLog.push({
-              batesNumber: pr.batesNumber,
+              batesNumber: 'N/A',
               documentName: file.name,
-              pageNumber: pr.pageIndex + 1,
-              reason: 'Bates Stamp',
+              pageNumber: 1,
+              reason: 'Redaction',
               count: 1
             })
           }
-        }
 
-        // Apply redactions (keyword-based)
-        if (formData.redactKeywords || formData.redactPiiRegex) {
-          // Note: True redaction requires PyMuPDF WASM
-          // This is a placeholder for the visual redaction
-          pdfBytes = await applyRedactionsToPDF(pdfBytes, formData, [])
-        }
+          currentNum += pageCountFromApi
+        } else {
+          // Client-side only (Bates + metadata scrub)
+          const arrayBuffer = await file.arrayBuffer()
+          pdfBytes = arrayBuffer
 
-        // Scrub metadata if enabled
-        if (formData.scrubMetadata) {
-          pdfBytes = await scrubPDFMetadata(pdfBytes)
+          if (formData.enableBates) {
+            const result = await applyBatesToPDF(pdfBytes, formData, currentNum, formData.digits)
+            pdfBytes = result.pdfBytes
+            currentNum = result.nextStartNum
+
+            for (const pr of result.pageResults) {
+              allRedactionLog.push({
+                batesNumber: pr.batesNumber,
+                documentName: file.name,
+                pageNumber: pr.pageIndex + 1,
+                reason: 'Bates Stamp',
+                count: 1
+              })
+            }
+          }
+
+          if (formData.scrubMetadata) {
+            pdfBytes = await scrubPDFMetadata(pdfBytes)
+          }
         }
 
         const blob = new Blob([pdfBytes], { type: 'application/pdf' })
@@ -598,8 +656,9 @@ export default function PDFTool({ preset }) {
           filename,
           url,
           blob,
-          pageCount,
-          batesStart: formatBates(formData.prefix, currentNum - pageCount, formData.digits, formData.suffix),
+          pageCount: needsBackendRedaction ? (parseInt(pageCount) || 1) : pageCount,
+          redactionsApplied,
+          batesStart: formatBates(formData.prefix, currentNum - (needsBackendRedaction ? (parseInt(pageCount) || 1) : pageCount), formData.digits, formData.suffix),
           batesEnd: formatBates(formData.prefix, currentNum - 1, formData.digits, formData.suffix),
         })
       }
@@ -636,12 +695,16 @@ export default function PDFTool({ preset }) {
       const mergedUrl = mergedBlob ? URL.createObjectURL(mergedBlob) : null
       const zipUrl = URL.createObjectURL(zipBlob)
 
-      setResults(processedFiles.map(pf => ({
+      const resultsArray = processedFiles.map(pf => ({
         filename: pf.filename,
         url: URL.createObjectURL(pf.blob),
         pageCount: pf.pageCount,
+        pagesProcessed: pf.pageCount,
+        redactionsApplied: allRedactionLog.filter(r => r.documentName === pf.originalName).length,
         batesRange: `${pf.batesStart} – ${pf.batesEnd}`,
-      })))
+      }))
+      setResults(resultsArray)
+      setResult(resultsArray[0] || null)
 
       setMergedResult(mergedBlob ? {
         url: mergedUrl,
@@ -688,6 +751,7 @@ export default function PDFTool({ preset }) {
     setFiles([])
     setFilePageCounts({})
     setResults([])
+    setResult(null)
     setMergedResult(null)
     setZipResult(null)
     setRedactionLog([])
