@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://legal-bates-tool.vercel.app/sitemap.xml
+
+# Legal PDF Tool - 100% Client-Side PDF Processing
+# All routes are static and indexable

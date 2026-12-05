@@ -1,0 +1,302 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+@layer base {
+  :root {
+    --color-white: #FFFFFF;
+    --color-off-white: #F8FAFC;
+    --color-border: #E2E8F0;
+    --color-heading: #0F172A;
+    --color-body: #475569;
+    --color-muted: #64748B;
+    --color-accent-navy: #1E3A5F;
+    --color-accent-navy-hover: #152D4A;
+    --color-accent-crimson: #991B1B;
+    --color-accent-crimson-hover: #7F1D1D;
+    --color-focus-ring: #1E3A5F;
+  }
+
+  * {
+    @apply border-nordic-border;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-nordic-white text-nordic-body font-sans antialiased leading-relaxed;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-nordic-heading font-sans font-semibold tracking-tight;
+  }
+
+  h1 { @apply text-editorial-h1; }
+  h2 { @apply text-editorial-h2; }
+  h3 { @apply text-editorial-h3; }
+
+  p { @apply text-editorial-body; }
+
+  a {
+    @apply text-nordic-accent-navy underline underline-offset-2 hover:text-nordic-accent-navy-hover transition-colors duration-editorial;
+  }
+
+  ::selection {
+    @apply bg-nordic-accent-navy/20 text-nordic-heading;
+  }
+
+  ::-webkit-scrollbar {
+    @apply w-2 h-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-nordic-off-white;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-nordic-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-nordic-muted;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-nordic-focus-ring ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-editorial transition-all duration-editorial focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nordic-focus-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-nordic-accent-navy text-white hover:bg-nordic-accent-navy-hover active:bg-nordic-accent-navy/90;
+  }
+
+  .btn-secondary {
+    @apply btn bg-nordic-off-white text-nordic-heading border border-nordic-border hover:bg-nordic-border active:bg-nordic-border/80;
+  }
+
+  .btn-danger {
+    @apply btn bg-nordic-accent-crimson text-white hover:bg-nordic-accent-crimson-hover active:bg-nordic-accent-crimson/90;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-nordic-body hover:bg-nordic-off-white hover:text-nordic-heading active:bg-nordic-border;
+  }
+
+  .input {
+    @apply w-full px-3 py-2.5 text-sm text-nordic-heading bg-white border border-nordic-border rounded-editorial placeholder-nordic-muted transition-all duration-editorial focus:border-nordic-accent-navy focus:ring-2 focus:ring-nordic-focus-ring/20;
+  }
+
+  .input-error {
+    @apply border-nordic-accent-crimson focus:border-nordic-accent-crimson focus:ring-nordic-accent-crimson/20;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-nordic-heading mb-1.5;
+  }
+
+  .card {
+    @apply bg-white border border-nordic-border rounded-editorial-lg shadow-editorial transition-all duration-editorial;
+  }
+
+  .card-hover {
+    @apply card hover:shadow-editorial-hover;
+  }
+
+  .panel {
+    @apply bg-nordic-off-white border border-nordic-border rounded-editorial-lg;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-navy {
+    @apply badge bg-nordic-accent-navy/10 text-nordic-accent-navy border border-nordic-accent-navy/20;
+  }
+
+  .badge-crimson {
+    @apply badge bg-nordic-accent-crimson/10 text-nordic-accent-crimson border border-nordic-accent-crimson/20;
+  }
+
+  .badge-emerald {
+    @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200;
+  }
+
+  .divider {
+    @apply h-px bg-nordic-border;
+  }
+
+  .section {
+    @apply py-12 md:py-16 lg:py-20;
+  }
+
+  .container-page {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  .trust-badge {
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-editorial-lg text-sm font-medium text-emerald-700;
+  }
+
+  .trust-badge-icon {
+    @apply w-4 h-4 text-emerald-600 flex-shrink-0;
+  }
+
+  .canvas-container {
+    @apply relative bg-nordic-off-white border border-nordic-border rounded-editorial-lg overflow-hidden;
+  }
+
+  .canvas-wrapper {
+    @apply relative w-full h-auto;
+  }
+
+  .canvas-overlay {
+    @apply absolute inset-0 pointer-events-none;
+  }
+
+  .redaction-box {
+    @apply absolute border-2 border-nordic-accent-crimson bg-nordic-accent-crimson/30 pointer-events-none;
+  }
+
+  .redaction-box-selected {
+    @apply border-nordic-accent-navy bg-nordic-accent-navy/30 ring-2 ring-nordic-accent-navy ring-offset-2 ring-offset-white;
+  }
+
+  .redaction-box-preview {
+    @apply absolute border-2 border-nordic-accent-crimson bg-nordic-accent-crimson/10;
+  }
+
+  .page-nav {
+    @apply flex items-center justify-center gap-2;
+  }
+
+  .page-nav-btn {
+    @apply p-2 rounded-editorial text-nordic-body hover:text-nordic-heading hover:bg-nordic-border transition-colors duration-editorial disabled:opacity-30 disabled:cursor-not-allowed;
+  }
+
+  .tab {
+    @apply px-4 py-2.5 text-sm font-medium text-nordic-body border-b-2 border-transparent hover:text-nordic-heading hover:border-nordic-border transition-all duration-editorial;
+  }
+
+  .tab-active {
+    @apply text-nordic-accent-navy border-nordic-accent-navy;
+  }
+
+  .file-dropzone {
+    @apply relative border-2 border-dashed border-nordic-border rounded-editorial-lg p-8 text-center transition-all duration-editorial hover:border-nordic-accent-navy hover:bg-nordic-accent-navy/5;
+  }
+
+  .file-dropzone-active {
+    @apply border-nordic-accent-navy bg-nordic-accent-navy/5;
+  }
+
+  .file-dropzone-error {
+    @apply border-nordic-accent-crimson bg-nordic-accent-crimson/5;
+  }
+
+  .slider {
+    @apply w-full h-2 bg-nordic-border rounded-full appearance-none cursor-pointer;
+  }
+
+  .slider::-webkit-slider-thumb {
+    @apply appearance-none w-5 h-5 bg-nordic-accent-navy rounded-full border-2 border-white shadow-editorial transition-all duration-editorial hover:scale-110 hover:shadow-editorial-hover;
+  }
+
+  .slider::-moz-range-thumb {
+    @apply w-5 h-5 bg-nordic-accent-navy rounded-full border-2 border-white shadow-editorial transition-all duration-editorial;
+  }
+
+  .select {
+    @apply input appearance-none bg-[url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23475569%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22%2F%3E%3C%2Fsvg%3E')] bg-no-repeat bg-right bg-center pr-10;
+  }
+
+  .checkbox {
+    @apply w-4 h-4 rounded text-nordic-accent-navy border-nordic-border focus:ring-nordic-accent-navy focus:ring-2 focus:ring-offset-2 cursor-pointer transition-colors duration-editorial;
+  }
+
+  .checkbox:checked {
+    @apply bg-nordic-accent-navy border-nordic-accent-navy;
+  }
+
+  .tooltip {
+    @apply absolute z-50 px-3 py-2 text-xs text-white bg-nordic-heading rounded-editorial shadow-editorial-hover whitespace-nowrap;
+  }
+
+  .progress-bar {
+    @apply w-full h-2 bg-nordic-border rounded-full overflow-hidden;
+  }
+
+  .progress-bar-fill {
+    @apply h-full bg-nordic-accent-navy rounded-full transition-all duration-300 ease-out;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.4s ease-out;
+  }
+
+  .animate-slide-down {
+    animation: slideDown 0.3s ease-out;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .print-hidden {
+    @media print {
+      display: none !important;
+    }
+  }
+
+  .print-only {
+    @media print {
+      display: block !important;
+    }
+  }
+
+  .no-select {
+    @apply select-none;
+  }
+
+  .glass {
+    @apply bg-white/80 backdrop-blur-sm;
+  }
+}
