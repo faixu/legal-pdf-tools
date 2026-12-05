@@ -585,8 +585,16 @@ export default function PDFTool({ preset }) {
           })
 
           if (!response.ok) {
-            const err = await response.json()
-            throw new Error(err.detail || 'Processing failed')
+            let errDetail = 'Processing failed'
+            try {
+              const err = await response.json()
+              errDetail = err.detail || errDetail
+            } catch {
+              // Response not JSON (e.g., HTML error page, empty response)
+              const text = await response.text()
+              errDetail = text.slice(0, 200) || `HTTP ${response.status}: ${response.statusText}`
+            }
+            throw new Error(errDetail)
           }
 
           // Get redaction count from headers
@@ -594,6 +602,9 @@ export default function PDFTool({ preset }) {
           const pageCountFromApi = parseInt(response.headers.get('X-Pages-Processed') || String(pageCount))
 
           const blob = await response.blob()
+          if (blob.size === 0) {
+            throw new Error('Empty response from server')
+          }
           pdfBytes = await blob.arrayBuffer()
 
           // Add bates tracking to log
