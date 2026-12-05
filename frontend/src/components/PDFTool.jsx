@@ -852,7 +852,10 @@ export default function PDFTool({ preset }) {
                     type="file"
                     accept=".pdf"
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    onChange={(e) => handleFileSelect(e.target.files[0])}
+                    onChange={(e) => handleFilesSelect(Array.from(e.target.files))}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
                     aria-label="Choose PDF file"
                     disabled={processing}
                   />
