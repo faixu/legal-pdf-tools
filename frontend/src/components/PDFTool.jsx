@@ -3,7 +3,11 @@ import { Helmet } from 'react-helmet-async'
 import { Upload, FileText, CheckCircle, AlertCircle, Loader2, Download, Settings, Eye, EyeOff, Copy, Trash2, Plus, Minus, Shield, Lock, Brain, Sparkles, FilePlus, Play, ChevronUp, ChevronDown, GripVertical, FileMinus, FileSpreadsheet, Database, Zap } from 'lucide-react'
 import AdSlot from './AdSlot'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
+import * as pdfjsLib from 'pdfjs-dist'
 import JSZip from 'jszip'
+
+// Configure pdfjs-dist worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
 
 // Use relative path for Vercel rewrite /api/* -> backend service
 // Falls back to VITE_API_URL for local development
@@ -331,37 +335,170 @@ async function applyBatesToPDF(pdfBytes, options, startNum, digits) {
   return { pdfBytes: processedBytes, pageResults, nextStartNum: currentNum }
 }
 
-// Helper: Apply redactions to PDF (using keyword search)
-async function applyRedactionsToPDF(pdfBytes, options, redactionBoxes = []) {
-  // Note: pdf-lib doesn't support true redaction (PDF_REDACT_IMAGE_PIXELS)
-  // This is a simplified version that draws black boxes over text
-  // For true redaction, PyMuPDF WASM would be needed
-  const pdfDoc = await PDFDocument.load(pdfBytes)
-  const pages = pdfDoc.getPages()
+// Helper: Apply redactions to PDF using pdfjs-dist for text search and pdf-lib for drawing
+async function applyRedactionsToPDF(pdfBytes, options) {
+  const { redactKeywords, redactPiiRegex, redactFillLabel } = options
 
-  // For now, we'll draw black rectangles as visual redaction
-  // In production, this would use PyMuPDF WASM for true redaction
-  for (const box of redactionBoxes) {
-    if (box.pageIndex < pages.length) {
-      const page = pages[box.pageIndex]
-      page.drawRectangle({
-        x: box.x,
-        y: box.y,
-        width: box.width,
-        height: box.height,
-        color: rgb(0, 0, 0),
-      })
+  // Build search patterns
+  const keywords = redactKeywords?.split(',').map(k => k.trim()).filter(Boolean) || []
+
+  // PII regex patterns (same as backend)
+  const piiPatterns = redactPiiRegex ? [
+    { regex: /\b\d{3}-\d{2}-\d{4}\b/g, label: 'SSN' },           // SSN
+    { regex: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g, label: 'ACCT' },  // 12-digit IDs
+    { regex: /\b\d{2}-\d{7}\b/g, label: 'EIN' },                   // EIN
+    { regex: /\b\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, label: 'TEL' }, // Phone
+    { regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, label: 'EMAIL' }, // Email
+    { regex: /\[DATE PLACEHOLDER \d+\]/g, label: 'DATE' },          // Date placeholders
+  ] : []
+
+  // Load PDF with pdfjs-dist for text extraction
+  const pdfjsDoc = await pdfjsLib.getDocument({ data: pdfBytes }).promise
+  const pdfLibDoc = await PDFDocument.load(pdfBytes)
+  const pdfLibPages = pdfLibDoc.getPages()
+
+  let totalRedactions = 0
+
+  // Process each page
+  for (let pageIndex = 0; pageIndex < pdfjsDoc.numPages; pageIndex++) {
+    const pdfjsPage = await pdfjsDoc.getPage(pageIndex + 1)
+    const textContent = await pdfjsPage.getTextContent()
+    const pdfLibPage = pdfLibPages[pageIndex]
+    const { width: pageWidth, height: pageHeight } = pdfLibPage.getSize()
+
+    // pdfjs-dist uses top-left origin, pdf-lib uses bottom-left
+    // Viewport for coordinate conversion
+    const viewport = pdfjsPage.getViewport({ scale: 1.0 })
+
+    // Collect all text items with their positions
+    const textItems = textContent.items.map(item => ({
+      str: item.str,
+      transform: item.transform, // [a, b, c, d, e, f] - PDF transformation matrix
+      x: item.transform[4],      // x position (left)
+      y: item.transform[5],      // y position (top)
+      width: item.width,
+      height: item.height,
+      fontName: item.fontName,
+    }))
+
+    // Also try to combine adjacent text items that might be split
+    // Group by approximate Y position (same line)
+    const lines = []
+    for (const item of textItems) {
+      let added = false
+      for (const line of lines) {
+        if (Math.abs(line.y - item.y) < item.height * 0.5) {
+          line.items.push(item)
+          added = true
+          break
+        }
+      }
+      if (!added) {
+        lines.push({ y: item.y, items: [item] })
+      }
+    }
+
+    // Sort items within each line by X
+    for (const line of lines) {
+      line.items.sort((a, b) => a.x - b.x)
+      line.text = line.items.map(i => i.str).join('')
+      line.x = line.items[0].x
+      line.width = line.items[line.items.length - 1].x + line.items[line.items.length - 1].width - line.items[0].x
+      line.height = Math.max(...line.items.map(i => i.height))
+    }
+
+    // Search for patterns in both individual items and combined lines
+    const searchTargets = [...textItems, ...lines]
+
+    for (const target of searchTargets) {
+      const searchText = 'text' in target ? target.text : target.str
+      const tx = 'x' in target ? target.x : target.x
+      const ty = 'y' in target ? target.y : target.y
+      const tw = 'width' in target ? target.width : target.width
+      const th = 'height' in target ? target.height : target.height
+
+      // Check keyword matches
+      for (const keyword of keywords) {
+        if (!keyword) continue
+        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const regex = new RegExp(escaped, 'gi')
+        let match
+        while ((match = regex.exec(searchText)) !== null) {
+          // Calculate proportional position of match within text
+          const matchStart = match.index
+          const matchEnd = match.index + match[0].length
+          const textLen = searchText.length
+
+          const x = tx + (tw * matchStart / textLen)
+          const matchWidth = tw * match[0].length / textLen
+
+          // Convert pdfjs-dist coords (top-left) to pdf-lib coords (bottom-left)
+          const pdfX = x
+          const pdfY = pageHeight - ty - th // Flip Y and account for height
+
+          // Draw redaction rectangle
+          pdfLibPage.drawRectangle({
+            x: pdfX,
+            y: pdfY,
+            width: matchWidth,
+            height: th,
+            color: rgb(0, 0, 0),
+          })
+
+          // Optionally draw label
+          if (redactFillLabel) {
+            pdfLibPage.drawText(redactFillLabel, {
+              x: pdfX,
+              y: pdfY + 2,
+              size: Math.max(6, th * 0.7),
+              color: rgb(1, 1, 1),
+              opacity: 0.9,
+            })
+          }
+          totalRedactions++
+        }
+      }
+
+      // Check PII regex matches
+      for (const { regex: pattern, label } of piiPatterns) {
+        let match
+        while ((match = pattern.exec(searchText)) !== null) {
+          const matchStart = match.index
+          const matchEnd = match.index + match[0].length
+          const textLen = searchText.length
+
+          const x = tx + (tw * matchStart / textLen)
+          const matchWidth = tw * match[0].length / textLen
+
+          // Convert coordinates
+          const pdfX = x
+          const pdfY = pageHeight - ty - th
+
+          pdfLibPage.drawRectangle({
+            x: pdfX,
+            y: pdfY,
+            width: matchWidth,
+            height: th,
+            color: rgb(0, 0, 0),
+          })
+
+          if (redactFillLabel) {
+            pdfLibPage.drawText(`${redactFillLabel} (${label})`, {
+              x: pdfX,
+              y: pdfY + 2,
+              size: Math.max(6, th * 0.7),
+              color: rgb(1, 1, 1),
+              opacity: 0.9,
+            })
+          }
+          totalRedactions++
+        }
+      }
     }
   }
 
-  // Also search and redact keywords if provided
-  if (options.redactKeywords) {
-    const keywords = options.redactKeywords.split(',').map(k => k.trim()).filter(Boolean)
-    // Note: pdf-lib doesn't support text search/extraction
-    // This would require PyMuPDF WASM or pdf.js
-  }
-
-  return await pdfDoc.save()
+  console.log(`Applied ${totalRedactions} redactions across ${pdfjsDoc.numPages} pages`)
+  return { pdfBytes: await pdfLibDoc.save(), totalRedactions }
 }
 
 export default function PDFTool({ preset }) {
@@ -582,18 +719,17 @@ export default function PDFTool({ preset }) {
           }
         }
 
-        // Apply visual redactions (coordinate-based boxes)
-        // Note: True keyword/PII search requires pdfjs-dist for text extraction
-        // This draws black rectangles at specified coordinates
+        // Apply redactions using pdfjs-dist for text search + pdf-lib for drawing
         if (formData.redactKeywords || formData.redactPiiRegex) {
-          // Parse keywords for logging
           const keywords = formData.redactKeywords.split(',').map(k => k.trim()).filter(Boolean)
 
-          // For each page, we'd need pdfjs-dist to find text positions
-          // Currently applies placeholder visual redaction
-          const redactionBoxes = [] // Would be populated from pdfjs-dist search results
-
-          pdfBytes = await applyRedactionsToPDF(pdfBytes, formData, redactionBoxes)
+          const redactionResult = await applyRedactionsToPDF(pdfBytes, {
+            redactKeywords: formData.redactKeywords,
+            redactPiiRegex: formData.redactPiiRegex,
+            redactFillLabel: formData.redactFillLabel,
+          })
+          pdfBytes = redactionResult.pdfBytes
+          redactionsApplied = redactionResult.totalRedactions
 
           // Track redaction log entries
           if (keywords.length > 0 || formData.redactPiiRegex) {
@@ -603,10 +739,9 @@ export default function PDFTool({ preset }) {
                 documentName: file.name,
                 pageNumber: p + 1,
                 reason: formData.redactPiiRegex ? 'PII Regex' : 'Keyword Redaction',
-                count: keywords.length > 0 ? keywords.length : 1
+                count: redactionResult.totalRedactions > 0 ? redactionResult.totalRedactions : (keywords.length || 1)
               })
             }
-            redactionsApplied = pageCount * (keywords.length || 1)
           }
         }
 
