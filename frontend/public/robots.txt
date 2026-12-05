@@ -1,0 +1,17 @@
+# LegalBates - robots.txt
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://legalbates.vercel.app/sitemap.xml
+
+# Disallow admin/api paths
+Disallow: /api/
+Disallow: /admin/
+Disallow: /private/
+
+# Crawl-delay for polite crawling
+Crawl-delay: 10
+
+# Host
+Host: https://legalbates.vercel.app
