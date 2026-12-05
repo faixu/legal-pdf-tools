@@ -1239,7 +1239,7 @@ export default function PDFTool({ preset }) {
 
                 <div className="flex flex-wrap gap-3">
                   <button
-                    onClick={downloadResult}
+                    onClick={() => downloadResult(result?.url, result?.filename)}
                     className="btn-primary flex-1 sm:flex-none"
                   >
                     <Download className="h-5 w-5" aria-hidden="true" />
